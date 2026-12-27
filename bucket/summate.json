@@ -9,7 +9,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/thesummarycompany/homebrew-tap/releases/download/v0.1.0/summate-windows-x64.zip",
-            "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+            "hash": "d50480be803a385678b247172831f6693b640dd0f7fbd616b26b6d527c872b5c"
         }
     },
     "bin": "summate.exe",
