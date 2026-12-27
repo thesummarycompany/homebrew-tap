@@ -120,7 +120,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          unzip -q out/summate-windows-x64.zip -d program
+          mkdir program
+          # Windows' own tar opens zips. Git's tar, which comes first here, doesn't.
+          "$SYSTEMROOT/System32/tar.exe" -xf out/summate-windows-x64.zip -C program
           node test/smoke.mjs "$PWD/program/summate.exe"
       - name: Homebrew
         if: runner.os == 'macOS' && matrix.target == 'darwin-arm64'
