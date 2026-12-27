@@ -1,5 +1,5 @@
 {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "One brief from the newsletters, YouTube channels and blogs you follow",
     "homepage": "https://summate.io",
     "license": {
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/thesummarycompany/homebrew-tap/releases/download/v0.1.0/summate-windows-x64.zip",
-            "hash": "d50480be803a385678b247172831f6693b640dd0f7fbd616b26b6d527c872b5c"
+            "url": "https://github.com/thesummarycompany/homebrew-tap/releases/download/v0.1.1/summate-windows-x64.zip",
+            "hash": "bfb8daf659a60d159f304026b0198606fd60c9327fba632422a6bb4d4e215e89"
         }
     },
     "bin": "summate.exe",
