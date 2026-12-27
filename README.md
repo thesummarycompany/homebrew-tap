@@ -13,7 +13,7 @@ brew install thesummarycompany/tap/summate
 **macOS and Linux, without Node or Homebrew**
 
 ```
-curl -fsSL https://raw.githubusercontent.com/thesummarycompany/homebrew-tap/main/install.sh | sh
+curl -fsSL https://summate.io/install | sh
 ```
 
 It checks the download against the release's `SHA256SUMS` and puts one program in `~/.local/bin`. It doesn't use sudo or change your shell's settings. [Read it first](install.sh) if you like. On Alpine, run `apk add libstdc++ libgcc` before it. To remove it, delete `~/.local/bin/summate`.

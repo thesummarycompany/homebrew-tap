@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs summate, a program for your terminal: https://summate.io
 #
-#   curl -fsSL https://raw.githubusercontent.com/thesummarycompany/homebrew-tap/main/install.sh | sh
+#   curl -fsSL https://summate.io/install | sh
 #
 # It downloads one program, checks it against the published checksum and puts it in
 # ~/.local/bin. It never asks for your password and changes no settings of yours.
