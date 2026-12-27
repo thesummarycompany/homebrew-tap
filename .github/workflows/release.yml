@@ -1,0 +1,160 @@
+name: Release
+
+# When npm has a new version of summate, this builds the standalone programs from it,
+# tests them, and updates the Homebrew formula and the Scoop manifest.
+# It needs no secrets: only the token GitHub gives every run, for this repository.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Is there a new version?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -s --retry 3 -o npm.json -w '%{http_code}' https://registry.npmjs.org/summate)
+          if [ "$code" = 404 ]; then
+            echo "::notice::summate isn't on npm yet"
+            exit 0
+          fi
+          [ "$code" = 200 ] || { echo "::error::npm answered $code"; exit 1; }
+          version=$(jq -er '."dist-tags".latest' npm.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Odd version: $version"; exit 1; }
+          # The release comes last, so a run that broke off halfway is done again.
+          if grep -qF "/summate-$version.tgz\"" Formula/summate.rb &&
+            [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "$version is already out"
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
+      - run: shellcheck install.sh scripts/*.sh
+      - run: scripts/fetch.sh "$VERSION" "$RUNNER_TEMP/summate.tgz"
+      - run: scripts/build.sh "$RUNNER_TEMP/summate.tgz" out
+      - run: scripts/update.sh "$VERSION" "$RUNNER_TEMP/summate.tgz" out/SHA256SUMS
+      - name: Homebrew bottle
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew update
+          scripts/bottle.sh "$VERSION" out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release
+          path: |
+            out
+            Formula/summate.rb
+            bucket/summate.json
+          if-no-files-found: error
+
+  # On the real systems, with the real installer, before anyone can download it.
+  test:
+    needs: [check, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: windows-latest, target: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      EXPECT_VERSION: ${{ needs.check.outputs.version }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+      - name: Install script
+        if: runner.os != 'Windows'
+        run: test/install.sh out "$TARGET"
+      - name: Install script on Alpine
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD:/tap:ro" alpine:3 sh -c \
+            'apk add -q libstdc++ libgcc nodejs && /tap/test/install.sh /tap/out "$1-musl"' - "$TARGET"
+      - name: Windows program
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          unzip -q out/summate-windows-x64.zip -d program
+          node test/smoke.mjs "$PWD/program/summate.exe"
+      - name: Homebrew
+        if: runner.os == 'macOS' && matrix.target == 'darwin-arm64'
+        run: test/brew.sh "$EXPECT_VERSION" out
+
+  publish:
+    needs: [check, build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      # This one keeps its token, to push the commit below. It runs nothing downloaded.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+      - name: Commit, then release
+        run: |
+          (cd out && sha256sum --check SHA256SUMS)
+          if gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null | grep -qx true; then
+            gh release delete "v$VERSION" --yes
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/summate.rb bucket/summate.json
+          git diff --cached --quiet || git commit -m "summate $VERSION"
+          # A draft first: nobody sees a release with half its files.
+          gh release create "v$VERSION" --draft --title "summate $VERSION" \
+            --target "$(git rev-parse HEAD)" \
+            --notes "Built from [summate $VERSION on npm](https://www.npmjs.com/package/summate/v/$VERSION). How to install: see the README." \
+            out/*
+          git push origin HEAD:main
+          gh release edit "v$VERSION" --draft=false --latest

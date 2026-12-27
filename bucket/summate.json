@@ -1,0 +1,26 @@
+{
+    "version": "0.1.0",
+    "description": "One brief from the newsletters, YouTube channels and blogs you follow",
+    "homepage": "https://summate.io",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://summate.io/terms"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/thesummarycompany/homebrew-tap/releases/download/v0.1.0/summate-windows-x64.zip",
+            "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+    },
+    "bin": "summate.exe",
+    "checkver": {
+        "github": "https://github.com/thesummarycompany/homebrew-tap"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/thesummarycompany/homebrew-tap/releases/download/v$version/summate-windows-x64.zip"
+            }
+        }
+    }
+}
