@@ -154,8 +154,10 @@ jobs:
           git add Formula/summate.rb bucket/summate.json
           git diff --cached --quiet || git commit -m "summate $VERSION"
           # A draft first: nobody sees a release with half its files.
+          # It points at main, not at the commit above: GitHub doesn't have that one yet.
+          # The tag is made on the last line, when it does.
           gh release create "v$VERSION" --draft --title "summate $VERSION" \
-            --target "$(git rev-parse HEAD)" \
+            --target main \
             --notes "Built from [summate $VERSION on npm](https://www.npmjs.com/package/summate/v/$VERSION). How to install: see the README." \
             out/*
           git push origin HEAD:main
